@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hugomd/ascii-live/frames"
+	"github.com/BlasterWhite/ascii-live/frames"
 
 	"github.com/golang/glog"
 	"github.com/gorilla/mux"
 )
 
 var NotFoundMessage = map[string]string{
-	"error": "Frames not found. Navigate to /list for list of frames. Navigate to https://github.com/hugomd/ascii-live to submit new frames.",
+	"error": "Frames not found. Navigate to /list for list of frames. Navigate to https://github.com/BlasterWhite/ascii-live to submit new frames.",
 }
 
 var NotCurledMessage = map[string]string{

@@ -1,4 +1,4 @@
-module github.com/hugomd/ascii-live
+module github.com/BlasterWhite/ascii-live
 
 go 1.17
 

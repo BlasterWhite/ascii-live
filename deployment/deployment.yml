@@ -13,7 +13,7 @@ spec:
         app: ascii-live
     spec:
       containers:
-      - image: hugomd/ascii-live:407342dc
+      - image: ghcr.io/blasterwhite/ascii-live:latest
         name: ascii-live
         ports:
         - containerPort: 8080
@@ -44,7 +44,8 @@ metadata:
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
 spec:
   rules:
-  - host: ascii.live
+  # Replace with a domain you own before applying this manifest.
+  - host: ascii.example.com
     http:
       paths:
       - path: /
@@ -57,4 +58,4 @@ spec:
   tls:
     - secretName: ascii-live-tls-prod-cert
       hosts:
-        - ascii.live
+        - ascii.example.com

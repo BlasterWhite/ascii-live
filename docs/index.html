@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ascii-live // browser edition</title>
+  <meta name="description" content="Every animation from the ascii-live curl server, playing in the browser.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>ascii-live</h1>
+    <p class="tagline">The same frames the curl server streams, playing in your browser.</p>
+    <a class="source-link" href="https://github.com/BlasterWhite/ascii-live" target="_blank" rel="noreferrer">source &#8599;</a>
+  </header>
+
+  <main>
+    <nav id="picker" aria-label="Animations"></nav>
+
+    <section class="stage">
+      <div class="stage-bar">
+        <span id="status">loading&#8230;</span>
+        <div class="controls">
+          <button id="play-toggle" type="button" disabled>pause</button>
+          <label for="speed">speed</label>
+          <input id="speed" type="range" min="30" max="400" step="10" value="70" disabled>
+          <span id="speed-value">70ms</span>
+        </div>
+      </div>
+      <pre id="screen" aria-live="off"></pre>
+    </section>
+
+    <section class="curl">
+      <p>Prefer the terminal?</p>
+      <code id="curl-command">curl ascii.live/parrot</code>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      A fork of <a href="https://github.com/hugomd/ascii-live" target="_blank" rel="noreferrer">hugomd/ascii-live</a>.
+      Frames are exported straight from <code>frames/</code> at build time, so this page never drifts from the server.
+    </p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
