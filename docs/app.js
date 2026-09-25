@@ -129,10 +129,14 @@ function restart() {
   if (playing && current) timer = setTimeout(tick, Number(speed.value));
 }
 
-async function select(entry, button) {
+async function select(entry, button, pushUrl = true) {
   const token = (loadToken += 1);
   clearTimeout(timer);
   document.querySelectorAll('.animation-button').forEach((item) => item.classList.toggle('active', item === button));
+  // Keep the address bar shareable; /<name>/ redirects back here with ?a=<name>.
+  if (pushUrl && window.history && window.history.replaceState) {
+    window.history.replaceState(null, '', `?a=${encodeURIComponent(entry.name)}`);
+  }
   curlCommand.textContent = `curl ascii.live/${entry.name}`;
   status.textContent = `loading ${entry.name}…`;
   screen.textContent = '';
@@ -180,6 +184,12 @@ async function boot() {
     aliases.set(entry.file, list);
   });
 
+  // ?a=<name> (set by the per-animation deep-link pages) picks the animation to
+  // open with; any alias resolves to the file its canonical entry uses.
+  const wanted = new URLSearchParams(window.location.search).get('a');
+  const requested = entries.find((entry) => entry.name === wanted);
+  const opening = requested ? entries.find((entry) => entry.file === requested.file && entry.file === `${entry.name}.json`) : null;
+
   const canonical = entries.filter((entry) => entry.file === `${entry.name}.json`);
   canonical.forEach((entry, position) => {
     const others = aliases.get(entry.file).filter((name) => name !== entry.name);
@@ -190,7 +200,8 @@ async function boot() {
     button.title = others.length ? `also served as ${others.join(', ')}` : `${entry.length} frames`;
     button.addEventListener('click', () => select(entry, button));
     picker.append(button);
-    if (position === 0) select(entry, button);
+    const isDefault = opening ? entry === opening : position === 0;
+    if (isDefault) select(entry, button, false);
   });
 }
 

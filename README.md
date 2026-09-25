@@ -28,9 +28,19 @@ go run ./cmd/export-frames -out docs/frames
 python3 -m http.server -d docs 8000   # then open http://localhost:8000
 ```
 
-`docs/frames/` is generated, so it is git-ignored — the
-[Pages workflow](./.github/workflows/pages.yml) regenerates it on every deploy. Adding a frame
-to `frames/` is all it takes for the site to pick it up.
+Every animation also gets a deep link, so
+<https://blasterwhite.github.io/ascii-live/bomb> opens the viewer with `bomb` playing.
+
+Everything the exporter writes is generated and git-ignored (it keeps `docs/.gitignore` in sync
+itself), and the [Pages workflow](./.github/workflows/pages.yml) regenerates it on every deploy.
+Adding a frame to `frames/` is all it takes for the site to pick it up.
+
+### What GitHub Pages cannot do
+
+Pages serves static files; it cannot run the Go server. So `curl <pages-url>/bomb` will **not**
+stream an animation — streaming needs a process that holds the connection open and writes a
+frame every 70ms. For that, run the server yourself (see below) and curl your own host. The
+Pages site is the browser edition only.
 
 To enable publishing on your own fork: **Settings → Pages → Source: GitHub Actions**, then push
 to `master` or run **Deploy GitHub Pages** from the Actions tab.
@@ -56,6 +66,9 @@ docker run -p 8080:8080 ghcr.io/blasterwhite/ascii-live:latest
 
 A Kubernetes manifest lives in [`deployment/`](./deployment/deployment.yml). Set the ingress
 host to a domain you own before applying it.
+
+Any host that runs a container works — Fly.io, Render, Railway, a VPS. Once it is up, `curl
+your-host/bomb` streams the animation the way `ascii.live` does.
 
 ## Adding frames
 
