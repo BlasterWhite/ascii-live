@@ -17,6 +17,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -30,12 +31,32 @@ type animation struct {
 }
 
 type indexEntry struct {
-	Name   string `json:"name"`
-	File   string `json:"file"`
-	Stream string `json:"stream"`
-	Length int    `json:"length"`
-	Sleep  int64  `json:"sleep"`
+	Name    string `json:"name"`
+	File    string `json:"file"`
+	Stream  string `json:"stream"`
+	Preview string `json:"preview"`
+	Length  int    `json:"length"`
+	Sleep   int64  `json:"sleep"`
+	// Size of the animation's bounding box in characters, so the page can
+	// scale it before downloading any frames.
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
 }
+
+// A few frames for the gallery thumbnails, small enough that a page full of
+// them stays light: the whole animation when it fits, otherwise a contiguous
+// run from its middle.
+type preview struct {
+	Sleep  int64    `json:"sleep"`
+	Frames []string `json:"frames"`
+}
+
+const (
+	previewMaxFrames = 24
+	previewMaxBytes  = 64 << 10
+)
+
+var ansi = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
 // Deep-link page for a single animation. Pages has no routing, so /<name>/
 // is a real directory holding a page that hands off to the viewer.
@@ -93,6 +114,7 @@ func main() {
 		}
 
 		key := fmt.Sprintf("%d:%d:%s:%s", length, sleep, list[0], list[length-1])
+		cols, rows := bounds(list)
 		file, seen := files[key]
 		if !seen {
 			file = name + ".json"
@@ -109,10 +131,17 @@ func main() {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
+			if err := writePreview(filepath.Join(*out, previewName(file)), list, sleep); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			files[key] = file
 		}
 
-		index = append(index, indexEntry{Name: name, File: file, Stream: streamName(file), Length: length, Sleep: sleep})
+		index = append(index, indexEntry{
+			Name: name, File: file, Stream: streamName(file), Preview: previewName(file),
+			Length: length, Sleep: sleep, Cols: cols, Rows: rows,
+		})
 
 		if *links != "" {
 			if err := writeLinkPage(*links, name); err != nil {
@@ -165,6 +194,46 @@ func writeStream(path string, list []string) error {
 		b.WriteString(clearScreen + frame + "\n")
 	}
 	return os.WriteFile(path, []byte(b.String()), 0o644)
+}
+
+func previewName(jsonFile string) string {
+	return strings.TrimSuffix(jsonFile, ".json") + ".preview.json"
+}
+
+// bounds measures the widest line and the tallest frame once colour codes and
+// trailing blanks are stripped.
+func bounds(list []string) (int, int) {
+	cols, rows := 1, 1
+	for _, frame := range list {
+		lines := strings.Split(strings.TrimRight(ansi.ReplaceAllString(frame, ""), " \t\r\n"), "\n")
+		if len(lines) > rows {
+			rows = len(lines)
+		}
+		for _, line := range lines {
+			if n := len([]rune(strings.TrimRight(line, " \t\r"))); n > cols {
+				cols = n
+			}
+		}
+	}
+	return cols, rows
+}
+
+func writePreview(path string, list []string, sleep int64) error {
+	count := len(list)
+	if count > previewMaxFrames {
+		count = previewMaxFrames
+	}
+	for {
+		start := (len(list) - count) / 2
+		data, err := json.Marshal(preview{Sleep: sleep, Frames: list[start : start+count]})
+		if err != nil {
+			return err
+		}
+		if len(data) <= previewMaxBytes || count == 1 {
+			return os.WriteFile(path, data, 0o644)
+		}
+		count /= 2
+	}
 }
 
 func writeLinkPage(dir, name string) error {

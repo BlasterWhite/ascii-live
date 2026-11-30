@@ -13,53 +13,23 @@
   <header class="top">
     <div>
       <h1>ascii-live</h1>
-      <p class="tagline">The same frames the curl server streams, playing in your browser.</p>
+      <p class="tagline">Terminal animations you can <code>curl</code> &mdash; or watch right here.</p>
     </div>
     <a class="source-link" href="https://github.com/BlasterWhite/ascii-live" target="_blank" rel="noreferrer">source &#8599;</a>
   </header>
 
-  <main class="layout">
-    <aside class="sidebar" aria-label="Animations">
-      <div class="search">
-        <input id="filter" type="search" placeholder="search…" autocomplete="off" spellcheck="false" aria-label="Search animations">
-        <kbd>/</kbd>
-      </div>
-      <ul id="picker"></ul>
-      <p id="count" class="count"></p>
-    </aside>
+  <div class="toolbar">
+    <div class="search">
+      <input id="filter" type="search" placeholder="Search animations…" autocomplete="off" spellcheck="false" aria-label="Search animations">
+      <kbd>/</kbd>
+    </div>
+    <span id="count" class="count"></span>
+    <button id="surprise" type="button" class="surprise" title="Play a random animation (r)">&#9861; surprise me</button>
+  </div>
 
-    <section class="player">
-      <div class="stage">
-        <div class="stage-bar">
-          <div class="now">
-            <strong id="title">loading&#8230;</strong>
-            <span id="status"></span>
-          </div>
-          <div class="controls">
-            <button id="prev" type="button" title="Previous (&#8592;)" aria-label="Previous animation">&#8592;</button>
-            <button id="play-toggle" type="button" title="Pause (space)" disabled>pause</button>
-            <button id="next" type="button" title="Next (&#8594;)" aria-label="Next animation">&#8594;</button>
-            <button id="random" type="button" title="Random (r)">random</button>
-            <label class="speed" title="Delay between frames">
-              <input id="speed" type="range" min="20" max="400" step="10" value="70" disabled aria-label="Frame delay">
-              <span id="speed-value">70ms</span>
-            </label>
-          </div>
-        </div>
-        <div id="viewport" class="viewport">
-          <pre id="screen" aria-live="off"></pre>
-        </div>
-      </div>
-
-      <div class="below">
-        <button type="button" id="curl-copy" class="curl-copy" title="Copy to clipboard">
-          <span class="curl-prompt">$</span>
-          <code id="curl-command">curl ascii.guezennec.dev/parrot</code>
-          <span id="curl-hint" class="curl-hint" aria-live="polite">copy</span>
-        </button>
-        <p class="keys"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> browse &nbsp;<kbd>space</kbd> pause &nbsp;<kbd>r</kbd> random &nbsp;<kbd>/</kbd> search</p>
-      </div>
-    </section>
+  <main>
+    <div id="gallery" class="gallery" aria-label="Animations"></div>
+    <p id="empty" class="empty" hidden>Nothing matches. Try another name.</p>
   </main>
 
   <footer>
@@ -68,6 +38,37 @@
       Frames are exported straight from <code>frames/</code> at build time, so this page never drifts from the server.
     </p>
   </footer>
+
+  <dialog id="player" aria-labelledby="title" tabindex="-1">
+    <div class="player-bar">
+      <div class="now">
+        <strong id="title"></strong>
+        <span id="status"></span>
+      </div>
+      <div class="controls">
+        <button id="prev" type="button" title="Previous (&#8592;)" aria-label="Previous animation">&#8592;</button>
+        <button id="play-toggle" type="button" title="Pause (space)">pause</button>
+        <button id="next" type="button" title="Next (&#8594;)" aria-label="Next animation">&#8594;</button>
+        <button id="random" type="button" title="Random (r)" aria-label="Random animation">&#9861;</button>
+        <label class="speed" title="Delay between frames">
+          <input id="speed" type="range" min="20" max="400" step="10" value="70" aria-label="Frame delay">
+          <span id="speed-value">70ms</span>
+        </label>
+        <button id="close" type="button" class="close" title="Close (Esc)" aria-label="Close player">&#10005;</button>
+      </div>
+    </div>
+    <div id="viewport" class="viewport">
+      <pre id="screen" aria-live="off"></pre>
+    </div>
+    <div class="player-foot">
+      <button type="button" id="curl-copy" class="curl-copy" title="Copy to clipboard">
+        <span class="curl-prompt">$</span>
+        <code id="curl-command"></code>
+        <span id="curl-hint" class="curl-hint" aria-live="polite">copy</span>
+      </button>
+      <p class="keys"><kbd>&#8592;</kbd><kbd>&#8594;</kbd> zap &nbsp;<kbd>space</kbd> pause &nbsp;<kbd>r</kbd> random &nbsp;<kbd>esc</kbd> close</p>
+    </div>
+  </dialog>
 
   <script src="app.js?v=dev"></script>
 </body>
