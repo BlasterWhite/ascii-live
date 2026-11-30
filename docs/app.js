@@ -9,6 +9,11 @@ const playToggle = document.querySelector('#play-toggle');
 const speed = document.querySelector('#speed');
 const speedValue = document.querySelector('#speed-value');
 const curlCommand = document.querySelector('#curl-command');
+const curlCopy = document.querySelector('#curl-copy');
+const curlHint = document.querySelector('#curl-hint');
+
+// The Cloudflare Worker in ./worker streams animations to curl on this host.
+const CURL_HOST = 'ascii.guezennec.dev';
 
 const BASIC = ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5'];
 const BRIGHT = ['#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#ffffff'];
@@ -137,7 +142,7 @@ async function select(entry, button, pushUrl = true) {
   if (pushUrl && window.history && window.history.replaceState) {
     window.history.replaceState(null, '', `?a=${encodeURIComponent(entry.name)}`);
   }
-  curlCommand.textContent = `curl ascii.live/${entry.name}`;
+  curlCommand.textContent = `curl ${CURL_HOST}/${entry.name}`;
   status.textContent = `loading ${entry.name}…`;
   screen.textContent = '';
 
@@ -217,3 +222,39 @@ speed.addEventListener('input', () => {
 });
 
 boot();
+
+let hintTimer = null;
+
+function showHint(text, copied) {
+  clearTimeout(hintTimer);
+  curlHint.textContent = text;
+  curlCopy.classList.toggle('copied', copied);
+  hintTimer = setTimeout(() => {
+    curlHint.textContent = 'copy';
+    curlCopy.classList.remove('copied');
+  }, 1500);
+}
+
+async function copyCurlCommand() {
+  const text = curlCommand.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Clipboard API unavailable (non-secure context, old browser): fall back
+    // to selecting the text and using the legacy copy command.
+    const range = document.createRange();
+    range.selectNodeContents(curlCommand);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const ok = document.execCommand && document.execCommand('copy');
+    selection.removeAllRanges();
+    if (!ok) {
+      showHint('press Ctrl+C', false);
+      return;
+    }
+  }
+  showHint('copied!', true);
+}
+
+curlCopy.addEventListener('click', copyCurlCommand);

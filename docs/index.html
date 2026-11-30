@@ -32,7 +32,10 @@
 
     <section class="curl">
       <p>Prefer the terminal?</p>
-      <code id="curl-command">curl ascii.live/parrot</code>
+      <button type="button" id="curl-copy" class="curl-copy" title="Copy to clipboard">
+        <code id="curl-command">curl ascii.guezennec.dev/parrot</code>
+        <span id="curl-hint" class="curl-hint" aria-live="polite">copy</span>
+      </button>
     </section>
   </main>
 

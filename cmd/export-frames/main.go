@@ -46,7 +46,7 @@ var linkPage = template.Must(template.New("link").Parse(`<!doctype html>
 <link rel="canonical" href="../?a={{.}}">
 <meta http-equiv="refresh" content="0; url=../?a={{.}}">
 <p>Opening the <a href="../?a={{.}}">{{.}}</a> animation&hellip;</p>
-<p>To stream it in a terminal you need the ascii-live server: <code>curl ascii.live/{{.}}</code></p>
+<p>Or stream it in a terminal: <code>curl ascii.guezennec.dev/{{.}}</code></p>
 `))
 
 func main() {
