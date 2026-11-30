@@ -224,7 +224,7 @@ async function select(entry, { pushUrl = true, scroll = true } = {}) {
 
 // Step through the filtered list, wrapping at both ends.
 function step(delta) {
-  const list = visible.length ? visible : animations;
+  const list = visible.length > 1 ? visible : animations;
   if (!list.length) return;
   const at = list.indexOf(selected);
   const next = at === -1 ? (delta > 0 ? 0 : list.length - 1) : (at + delta + list.length) % list.length;
@@ -232,7 +232,7 @@ function step(delta) {
 }
 
 function pickRandom() {
-  const list = (visible.length ? visible : animations).filter((entry) => entry !== selected);
+  const list = (visible.length > 1 ? visible : animations).filter((entry) => entry !== selected);
   if (list.length) select(list[Math.floor(Math.random() * list.length)]);
 }
 
