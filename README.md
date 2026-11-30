@@ -45,12 +45,16 @@ Pages site is the browser edition only.
 To enable publishing on your own fork: **Settings → Pages → Source: GitHub Actions**, then push
 to `master` or run **Deploy GitHub Pages** from the Actions tab.
 
-The `clock` animation is server-generated per request, so it has no frames to export and does
+Animations generated per request (such as `clock`) have no frames to export and do
 not appear in the browser edition.
 
 ## Running locally
 
+The Go toolchain can be managed by [Hermit](https://github.com/cashapp/hermit) (inherited from
+upstream, which pins Go 1.17). CI and the Docker image use Go 1.22.
+
 ```bash
+source bin/activate-hermit   # optional
 go run main.go        # serves on :8080
 curl localhost:8080/parrot
 ```
@@ -100,7 +104,7 @@ Here's a list of lovely people who have contributed frames to this project:
 |--------------------------------------------------|-----------------------------------------------|-----------------------------------------------------------------|
 | [hexrcs](https://github.com/hexrcs)              | [`forrest.go`](./frames/forrest.go)           | [`run-forrest-run`](https://github.com/hexrcs/run-forrest-run)  |
 | [jmhobbs](https://github.com/jmhobbs)            | [`parrot.go`](./frames/parrot.go)             | [`terminal-parrot`](https://github.com/jmhobbs/terminal-parrot) |
-| [01000001](https://github.com/01000001-01101011) | [`knot.go`](./frames/knot.go)                 | [`torus-knot`](https://github.com/01000001-01101011/torus-knot/)|
+| [ahs3n](https://github.com/ahs3n)                | [`knot.go`](./frames/knot.go)                 | [`torus-knot`](https://github.com/ahs3n/torus-knot/)            |
 
 ## Related Projects
 
