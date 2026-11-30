@@ -32,6 +32,14 @@ jobs:
       - name: Export frames
         run: go run ./cmd/export-frames -out docs/frames
 
+      # Cloudflare and browsers cache static files for hours. Stamping the
+      # commit into every asset URL makes each deploy load as a whole.
+      - name: Stamp asset URLs with the commit
+        run: |
+          sha="${GITHUB_SHA::12}"
+          sed -i "s/?v=dev/?v=${sha}/g; s/name=\"build\" content=\"dev\"/name=\"build\" content=\"${sha}\"/" docs/index.html docs/404.html
+          grep -q "v=${sha}" docs/index.html
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 

@@ -22,6 +22,10 @@ const curlHint = document.querySelector('#curl-hint');
 // The Cloudflare Worker in ./worker streams animations to curl on this host.
 const CURL_HOST = 'ascii.guezennec.dev';
 
+// Commit the page was deployed from; appended to data URLs so a redeploy is
+// never served stale frames from the browser or Cloudflare cache.
+const BUILD = document.querySelector('meta[name="build"]')?.content || 'dev';
+
 const BASIC = ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5'];
 const BRIGHT = ['#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#ffffff'];
 const CSI = /\x1b\[([0-9;]*)([A-Za-z])/g;
@@ -197,7 +201,7 @@ async function select(entry, { pushUrl = true, scroll = true } = {}) {
 
   let data;
   try {
-    const response = await fetch(`frames/${entry.file}`);
+    const response = await fetch(`frames/${entry.file}?v=${BUILD}`);
     if (!response.ok) throw new Error(response.statusText);
     data = await response.json();
   } catch (error) {
@@ -250,7 +254,7 @@ function applyFilter() {
 async function boot() {
   let entries;
   try {
-    const response = await fetch('frames/index.json');
+    const response = await fetch(`frames/index.json?v=${BUILD}`);
     if (!response.ok) throw new Error(response.statusText);
     entries = await response.json();
   } catch (error) {

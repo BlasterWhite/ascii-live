@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ascii-live // browser edition</title>
   <meta name="description" content="Every animation from the ascii-live curl server, playing in the browser.">
-  <link rel="stylesheet" href="style.css">
+  <!-- The Pages workflow stamps the commit into these so caches never mix versions. -->
+  <meta name="build" content="dev">
+  <link rel="stylesheet" href="style.css?v=dev">
 </head>
 <body>
   <header class="top">
@@ -67,6 +69,6 @@
     </p>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=dev"></script>
 </body>
 </html>
