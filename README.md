@@ -2,7 +2,7 @@
 
 Curl-based terminal animations, plus a browser edition published to GitHub Pages.
 
-**Browser edition:** <https://blasterwhite.github.io/ascii-live/>
+**Browser edition:** <https://ascii.guezennec.dev/>
 
 ```bash
 curl ascii.live/parrot
@@ -29,7 +29,7 @@ python3 -m http.server -d docs 8000   # then open http://localhost:8000
 ```
 
 Every animation also gets a deep link, so
-<https://blasterwhite.github.io/ascii-live/bomb> opens the viewer with `bomb` playing.
+<https://ascii.guezennec.dev/bomb> opens the viewer with `bomb` playing.
 
 Everything the exporter writes is generated and git-ignored (it keeps `docs/.gitignore` in sync
 itself), and the [Pages workflow](./.github/workflows/pages.yml) regenerates it on every deploy.
