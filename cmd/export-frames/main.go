@@ -2,6 +2,12 @@
 // static browser edition in ./docs can play the exact same frames the curl
 // server streams. It also writes a small landing page per animation, so that
 // /<name> deep-links into the viewer the way /<name> streams from the server.
+//
+// Next to each JSON payload it writes a .stream file for the Cloudflare Worker
+// in ./worker, which plays animations to curl on the Pages domain: every frame
+// already wrapped exactly as main.go writes it (clear screen, frame, newline),
+// separated by a NUL byte. The Worker only has to split on that byte, which
+// keeps it well inside the free plan's CPU budget even for the largest files.
 package main
 
 import (
@@ -26,6 +32,7 @@ type animation struct {
 type indexEntry struct {
 	Name   string `json:"name"`
 	File   string `json:"file"`
+	Stream string `json:"stream"`
 	Length int    `json:"length"`
 	Sleep  int64  `json:"sleep"`
 }
@@ -78,6 +85,13 @@ func main() {
 			list[i] = source.GetFrame(i)
 		}
 
+		for i, frame := range list {
+			if strings.ContainsRune(frame, 0) {
+				fmt.Fprintf(os.Stderr, "%s: frame %d contains a NUL byte, which the .stream format uses as a separator\n", name, i)
+				os.Exit(1)
+			}
+		}
+
 		key := fmt.Sprintf("%d:%d:%s:%s", length, sleep, list[0], list[length-1])
 		file, seen := files[key]
 		if !seen {
@@ -91,10 +105,14 @@ func main() {
 				fmt.Fprintln(os.Stderr, err)
 				os.Exit(1)
 			}
+			if err := writeStream(filepath.Join(*out, streamName(file)), list); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
 			files[key] = file
 		}
 
-		index = append(index, indexEntry{Name: name, File: file, Length: length, Sleep: sleep})
+		index = append(index, indexEntry{Name: name, File: file, Stream: streamName(file), Length: length, Sleep: sleep})
 
 		if *links != "" {
 			if err := writeLinkPage(*links, name); err != nil {
@@ -129,6 +147,24 @@ func main() {
 	}
 
 	fmt.Printf("exported %d animations (%d payload files) to %s\n", len(index), len(files), *out)
+}
+
+// Must match what main.go writes around every frame.
+const clearScreen = "\033[2J\033[H"
+
+func streamName(jsonFile string) string {
+	return strings.TrimSuffix(jsonFile, ".json") + ".stream"
+}
+
+func writeStream(path string, list []string) error {
+	var b strings.Builder
+	for i, frame := range list {
+		if i > 0 {
+			b.WriteByte(0)
+		}
+		b.WriteString(clearScreen + frame + "\n")
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
 func writeLinkPage(dir, name string) error {

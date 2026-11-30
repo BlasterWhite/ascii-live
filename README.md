@@ -35,12 +35,38 @@ Everything the exporter writes is generated and git-ignored (it keeps `docs/.git
 itself), and the [Pages workflow](./.github/workflows/pages.yml) regenerates it on every deploy.
 Adding a frame to `frames/` is all it takes for the site to pick it up.
 
-### What GitHub Pages cannot do
+### Streaming to curl on the Pages domain
 
-Pages serves static files; it cannot run the Go server. So `curl <pages-url>/bomb` will **not**
-stream an animation — streaming needs a process that holds the connection open and writes a
-frame every 70ms. For that, run the server yourself (see below) and curl your own host. The
-Pages site is the browser edition only.
+Pages serves static files; it cannot hold a connection open and write a frame every 70ms. The
+Cloudflare Worker in [`worker/`](./worker) does that part: it runs on a route in front of Pages,
+and when the client is `curl` it streams the animation, exactly as the Go server would.
+Everyone else gets the Pages site untouched.
+
+```bash
+curl ascii.guezennec.dev/parrot
+curl ascii.guezennec.dev/list
+```
+
+It reads the `.stream` files the exporter publishes next to each JSON payload (every frame
+pre-wrapped with the clear-screen sequence, NUL-separated), so it has nothing to parse and stays
+within the free plan's CPU budget. New frames reach it with the next Pages deploy.
+
+Deploying it needs the `ascii` DNS record **proxied** (orange cloud), SSL/TLS mode
+**Full (strict)**, then:
+
+```bash
+cd worker
+npx wrangler login
+npx wrangler deploy
+```
+
+To try it locally, serve `docs/` and point the Worker at it:
+
+```bash
+python3 -m http.server -d docs 8000 &
+cd worker && npx wrangler dev --var ORIGIN:http://localhost:8000
+curl localhost:8787/parrot
+```
 
 To enable publishing on your own fork: **Settings → Pages → Source: GitHub Actions**, then push
 to `master` or run **Deploy GitHub Pages** from the Actions tab.

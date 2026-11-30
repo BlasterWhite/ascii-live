@@ -1,0 +1,14 @@
+name = "ascii-live"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Runs in front of GitHub Pages. The `ascii` DNS record must be proxied
+# (orange cloud) for the route to apply.
+routes = [
+  { pattern = "ascii.guezennec.dev/*", zone_name = "guezennec.dev" },
+]
+
+# Set ORIGIN to read frames from somewhere else, e.g. a local
+# `python3 -m http.server -d docs 8000` while running `wrangler dev`.
+# [vars]
+# ORIGIN = "http://localhost:8000"
