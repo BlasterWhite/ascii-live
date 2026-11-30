@@ -2,172 +2,196 @@ package frames
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// The programming-socks character up close, waving hello in front of a
-// softly waving pastel flag while hearts drift up and a speech bubble cycles
-// through greetings.
+// "UWU" as solid 3D letters spinning in place. Each letter is extruded from a
+// small bitmap into cubes; their visible faces are sampled into points that
+// are rotated, projected with perspective, depth-sorted with a z-buffer and
+// shaded by a fixed light, donut.c style.
 
 const (
 	uwWidth  = 80
 	uwHeight = 24
-	uwFrames = 96
-	uwX      = 27 // head sprite origin
-	uwY      = 6
+	uwFrames = 90
+	uwDepth  = 1.2 // half the extrusion depth, in glyph cells
+	uwStep   = 0.25
+	uwDist   = 60.0
+	uwScale  = 150.0
 )
 
 var Uwu = FrameType{
 	GetFrame:  getUwuFrame,
 	GetLength: func() int { return uwFrames },
-	GetSleep:  func() time.Duration { return 80 * time.Millisecond },
+	GetSleep:  func() time.Duration { return 50 * time.Millisecond },
 }
 
-func uwRow(parts ...string) string { return strings.Join(parts, "") }
-
-var (
-	uwSp = func(n int) string { return strings.Repeat(" ", n) }
-	uwRp = strings.Repeat
-
-	uwArt = []string{
-		uwRow(uwSp(8), ".-", uwRp("~", 9), "-.*", uwSp(5)),
-		uwRow(uwSp(6), ".", uwRp("~", 15), ".", uwSp(4)),
-		uwRow(uwSp(5), "/~~~/", uwRp("~", 9), "\\~~~\\", uwSp(3)),
-		uwRow(uwSp(4), "|~~~/", uwSp(11), "\\~~~|", uwSp(2)),
-		uwRow(uwSp(4), "|~~|", "   ?     ?   ", "|~~|", uwSp(2)),
-		uwRow(uwSp(4), "|~~|", "  ,,  w  ,,  ", "|~~|", uwSp(2)),
-		uwRow(uwSp(5), "\\~~\\", uwSp(11), "/~~/", uwSp(3)),
-		uwRow(uwSp(6), "'~~'", "-._____.-", "'~~'", uwSp(4)),
-		uwRow(uwSp(11), "|", uwSp(5), "|", uwSp(9)),
-		uwRow(uwSp(6), ".-'`-.", uwSp(5), ".-`'-.", uwSp(4)),
-		uwRow(uwSp(5), "/", uwSp(5), "`-._.-'", uwSp(5), "\\", uwSp(3)),
-		uwRow(uwSp(4), "|", uwSp(7), "|   |", uwSp(7), "|", uwSp(2)),
-	}
-	uwPaint = []string{
-		uwRow(uwSp(8), "HH", uwRp("h", 9), "HHk", uwSp(5)),
-		uwRow(uwSp(6), "H", uwRp("h", 15), "H", uwSp(4)),
-		uwRow(uwSp(5), "HhhhH", uwRp("h", 9), "HhhhH", uwSp(3)),
-		uwRow(uwSp(4), "HhhhH", uwRp("s", 11), "HhhhH", uwSp(2)),
-		uwRow(uwSp(4), "HhhH", "sssesssssesss", "HhhH", uwSp(2)),
-		uwRow(uwSp(4), "HhhH", "ssbbssmssbbss", "HhhH", uwSp(2)),
-		uwRow(uwSp(5), "HhhH", uwRp("s", 11), "HhhH", uwSp(3)),
-		uwRow(uwSp(6), "HhhH", uwRp("s", 9), "HhhH", uwSp(4)),
-		uwRow(uwSp(11), "sssssss", uwSp(9)),
-		uwRow(uwSp(6), "cccccc", "sssss", "cccccc", uwSp(4)),
-		uwRow(uwSp(5), "cccccc", "CCCCCCC", "cccccc", uwSp(3)),
-		uwRow(uwSp(4), "cccccccc", "wcccw", "cccccccc", uwSp(2)),
-	}
-	uwBody      = uwRow(uwSp(4), "|", uwSp(19), "|", uwSp(2))
-	uwBodyPaint = uwRow(uwSp(4), uwRp("c", 21), uwSp(2))
-
-	uwGreetings = []string{"hiii!", " uwu ", " owo "}
-
-	uwFlag = []uint8{
-		psRGB(0.3, 0.5, 0.7),
-		psRGB(0.7, 0.42, 0.55),
-		psRGB(0.62, 0.62, 0.66),
-		psRGB(0.7, 0.42, 0.55),
-		psRGB(0.3, 0.5, 0.7),
-	}
-)
-
-func getUwuFrame(i int) string {
-	i = psWrap(i, uwFrames)
-	theta := float64(i) * 2 * math.Pi / uwFrames
-	c := newPsCanvas(uwWidth, uwHeight)
-
-	uwDrawFlag(c, theta)
-	uwDrawHearts(c, i)
-
-	greeting := (i * len(uwGreetings)) / uwFrames
-	blink := i == 22 || i == 23 || i == 74 || i == 75
-	art := psFill(uwArt, psEyes(blink, greeting == 1))
-	c.sprite(uwX, uwY, art, uwPaint, psPalette)
-	for y := uwY + len(uwArt); y < uwHeight; y++ {
-		c.sprite(uwX, y, []string{uwBody}, []string{uwBodyPaint}, psPalette)
-	}
-
-	uwDrawArm(c, i)
-	uwDrawBubble(c, uwGreetings[greeting])
-	return c.String()
+var uwGlyphs = []string{
+	"##...##  ##.....##  ##...##",
+	"##...##  ##.....##  ##...##",
+	"##...##  ##..#..##  ##...##",
+	"##...##  ##.###.##  ##...##",
+	"##...##  #########  ##...##",
+	"#######  .###.###.  #######",
+	".#####.  ..#...#..  .#####.",
 }
 
-func uwDrawFlag(c *psCanvas, theta float64) {
-	for y := 0; y < uwHeight; y++ {
-		for x := 0; x < uwWidth; x++ {
-			fx := float64(x)
-			ripple := math.Sin(fx*0.5 - 4*theta + float64(y)*0.9)
-			if ripple < 0.7 {
+var uwLuminance = []byte(".,-~:;=!*#$@")
+
+type uwPoint struct {
+	x, y, z    float64
+	nx, ny, nz float64
+	hue        float64
+}
+
+var uwPoints = uwBuildPoints()
+
+func uwFilled(gx, gy int) bool {
+	if gy < 0 || gy >= len(uwGlyphs) || gx < 0 || gx >= len(uwGlyphs[gy]) {
+		return false
+	}
+	return uwGlyphs[gy][gx] == '#'
+}
+
+// uwBuildPoints samples every face of the extruded letters that is not buried
+// against a neighbouring cube, centred on the origin.
+func uwBuildPoints() []uwPoint {
+	cols := float64(len(uwGlyphs[0]))
+	cx, cy := cols/2, float64(len(uwGlyphs))/2
+	var pts []uwPoint
+
+	add := func(x, y, z, nx, ny, nz float64) {
+		pts = append(pts, uwPoint{x - cx, y - cy, z, nx, ny, nz, x / cols})
+	}
+	span := func(from, to float64, f func(float64)) {
+		for v := from + uwStep/2; v < to; v += uwStep {
+			f(v)
+		}
+	}
+
+	for gy := range uwGlyphs {
+		for gx := range uwGlyphs[gy] {
+			if !uwFilled(gx, gy) {
 				continue
 			}
-			bend := 1.3 * math.Sin(fx*0.12-2*theta)
-			stripe := int((float64(y) + bend) * float64(len(uwFlag)) / uwHeight)
-			if stripe < 0 {
-				stripe = 0
-			} else if stripe >= len(uwFlag) {
-				stripe = len(uwFlag) - 1
+			x0, y0 := float64(gx), float64(gy)
+			span(x0, x0+1, func(x float64) {
+				span(y0, y0+1, func(y float64) {
+					add(x, y, -uwDepth, 0, 0, -1)
+					add(x, y, uwDepth, 0, 0, 1)
+				})
+			})
+			span(-uwDepth, uwDepth, func(z float64) {
+				span(y0, y0+1, func(y float64) {
+					if !uwFilled(gx-1, gy) {
+						add(x0, y, z, -1, 0, 0)
+					}
+					if !uwFilled(gx+1, gy) {
+						add(x0+1, y, z, 1, 0, 0)
+					}
+				})
+				span(x0, x0+1, func(x float64) {
+					if !uwFilled(gx, gy-1) {
+						add(x, y0, z, 0, -1, 0)
+					}
+					if !uwFilled(gx, gy+1) {
+						add(x, y0+1, z, 0, 1, 0)
+					}
+				})
+			})
+		}
+	}
+	return pts
+}
+
+func getUwuFrame(i int) string {
+	i %= uwFrames
+	if i < 0 {
+		i += uwFrames
+	}
+	theta := float64(i) * 2 * math.Pi / uwFrames
+
+	// A full turn per loop with a gentle nod; both are periodic in theta.
+	spin := theta
+	tilt := 0.15 * math.Sin(2*theta)
+	cs, ss := math.Cos(spin), math.Sin(spin)
+	ct, st := math.Cos(tilt), math.Sin(tilt)
+
+	lx, ly, lz := -0.45, -0.55, -0.7
+	ln := math.Sqrt(lx*lx + ly*ly + lz*lz)
+	lx, ly, lz = lx/ln, ly/ln, lz/ln
+
+	var depth [uwHeight][uwWidth]float64
+	var chars [uwHeight][uwWidth]byte
+	var colors [uwHeight][uwWidth]uint8
+
+	for _, p := range uwPoints {
+		// Normal first: faces turned away from the viewer are skipped.
+		nx := p.nx*cs + p.nz*ss
+		nz1 := -p.nx*ss + p.nz*cs
+		ny := p.ny*ct - nz1*st
+		nz := p.ny*st + nz1*ct
+		if nz > 0.05 {
+			continue
+		}
+
+		x := p.x*cs + p.z*ss
+		z1 := -p.x*ss + p.z*cs
+		y := p.y*ct - z1*st
+		z := p.y*st + z1*ct + uwDist
+
+		ooz := 1 / z
+		sx := int(uwWidth/2 + uwScale*x*ooz)
+		sy := int(uwHeight/2 + uwScale*0.5*y*ooz)
+		if sx < 0 || sx >= uwWidth || sy < 0 || sy >= uwHeight || ooz <= depth[sy][sx] {
+			continue
+		}
+		depth[sy][sx] = ooz
+
+		lum := math.Max(0, nx*lx+ny*ly+nz*lz)
+		chars[sy][sx] = uwLuminance[int(lum*float64(len(uwLuminance)-1)+0.5)]
+		colors[sy][sx] = uwColor(p.hue-theta/(2*math.Pi), 0.3+0.7*lum)
+	}
+
+	var b strings.Builder
+	b.Grow(uwWidth * uwHeight * 10)
+	last := -1
+	for y := 0; y < uwHeight; y++ {
+		for x := 0; x < uwWidth; x++ {
+			ch := chars[y][x]
+			if ch == 0 {
+				b.WriteByte(' ')
+				continue
 			}
-			ch := '-'
-			if ripple > 0.93 {
-				ch = '~'
+			if int(colors[y][x]) != last {
+				b.WriteString("\033[38;5;")
+				b.WriteString(strconv.Itoa(int(colors[y][x])))
+				b.WriteByte('m')
+				last = int(colors[y][x])
 			}
-			c.set(x, y, ch, uwFlag[stripe])
+			b.WriteByte(ch)
+		}
+		if y < uwHeight-1 {
+			b.WriteByte('\n')
 		}
 	}
+	b.WriteString("\033[0m")
+	return b.String()
 }
 
-func uwDrawHearts(c *psCanvas, i int) {
-	for n := 0; n < 8; n++ {
-		speed := 1 + n%2
-		offset := n * 37
-		rise := float64(psWrap(i*speed+offset, uwFrames)) / uwFrames
-		y := uwHeight - 1 - int(rise*(uwHeight+2))
-		base := []int{6, 16, 62, 72, 10, 68, 22, 56}[n]
-		x := base + int(math.Round(2*math.Sin(rise*4*math.Pi+float64(n))))
-		color := psHeart
-		if n%3 == 0 {
-			color = psPink
-		}
-		c.text(x, y, "<3", color)
+// uwColor walks a pastel pink -> lavender -> sky blue -> pink loop, scaled by
+// brightness, onto the xterm 6x6x6 cube.
+func uwColor(t, v float64) uint8 {
+	stops := [][3]float64{{1, 0.45, 0.75}, {0.75, 0.55, 1}, {0.45, 0.8, 1}, {1, 0.45, 0.75}}
+	t -= math.Floor(t)
+	seg := t * float64(len(stops)-1)
+	k := int(seg)
+	f := seg - float64(k)
+	level := func(c int) int {
+		val := (stops[k][c]*(1-f) + stops[k+1][c]*f) * v
+		return int(math.Round(math.Max(0, math.Min(1, val)) * 5))
 	}
-}
-
-// uwDrawArm raises the right arm and waves the hand between two positions.
-func uwDrawArm(c *psCanvas, i int) {
-	shoulderX, shoulderY := uwX+23, uwY+10
-	handX, handY := uwX+28, uwY+4
-	if (i/4)%2 == 1 {
-		handX, handY = uwX+31, uwY+5
-		c.set(handX+2, handY-1, ')', psWhite)
-	} else {
-		c.set(handX-2, handY-1, '(', psWhite)
-	}
-
-	steps := shoulderY - handY
-	for s := 1; s < steps; s++ {
-		t := float64(s) / float64(steps)
-		x := int(math.Round(float64(shoulderX) + t*float64(handX-shoulderX)))
-		y := shoulderY - s
-		ch := '/'
-		if handX-shoulderX < 2 {
-			ch = '|'
-		}
-		c.set(x, y, ch, psHoodie)
-		c.set(x+1, y, ch, psHoodieDk)
-	}
-	c.text(handX, handY, "(o)", psSkin)
-}
-
-func uwDrawBubble(c *psCanvas, text string) {
-	x, y := uwX-13, uwY-4
-	width := len(text) + 4
-	c.text(x, y, "."+strings.Repeat("-", width-2)+".", psWhite)
-	c.text(x, y+1, "|", psWhite)
-	c.text(x+1, y+1, strings.Repeat(" ", width-2), psWhite)
-	c.text(x+2, y+1, text, psPink)
-	c.text(x+width-1, y+1, "|", psWhite)
-	c.text(x, y+2, "'"+strings.Repeat("-", width-2)+"'", psWhite)
-	c.text(x+width-2, y+3, "\\", psWhite)
-	c.text(x+width-1, y+4, "\\", psWhite)
+	return uint8(16 + 36*level(0) + 6*level(1) + level(2))
 }
