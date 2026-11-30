@@ -3,9 +3,16 @@
 // streams, so this page always plays the real animations.
 
 const picker = document.querySelector('#picker');
+const filter = document.querySelector('#filter');
+const count = document.querySelector('#count');
+const viewport = document.querySelector('#viewport');
 const screen = document.querySelector('#screen');
+const title = document.querySelector('#title');
 const status = document.querySelector('#status');
 const playToggle = document.querySelector('#play-toggle');
+const prevButton = document.querySelector('#prev');
+const nextButton = document.querySelector('#next');
+const randomButton = document.querySelector('#random');
 const speed = document.querySelector('#speed');
 const speedValue = document.querySelector('#speed-value');
 const curlCommand = document.querySelector('#curl-command');
@@ -112,6 +119,10 @@ function ansiToHtml(text) {
   return html;
 }
 
+let animations = [];     // canonical entries, sorted, each with its list item
+let visible = [];        // the subset matching the search box
+let selected = null;     // the entry currently shown
+
 function draw() {
   if (!current) return;
   let html = cache.get(index);
@@ -120,7 +131,7 @@ function draw() {
     cache.set(index, html);
   }
   screen.innerHTML = html;
-  status.textContent = `${current.name} — frame ${String(index + 1).padStart(3, '0')}/${current.frames.length}`;
+  status.textContent = `${String(index + 1).padStart(String(current.frames.length).length, '0')}/${current.frames.length}`;
 }
 
 function tick() {
@@ -134,16 +145,54 @@ function restart() {
   if (playing && current) timer = setTimeout(tick, Number(speed.value));
 }
 
-async function select(entry, button, pushUrl = true) {
+function setPlaying(value) {
+  playing = value;
+  playToggle.textContent = playing ? 'pause' : 'play';
+  if (playing) restart(); else clearTimeout(timer);
+}
+
+// Size the font so the animation's widest and tallest frames fill the
+// viewport. Frames have no fixed size, so measure a sample of them.
+function measure(frames) {
+  let cols = 1;
+  let rows = 1;
+  const step = Math.max(1, Math.floor(frames.length / 40));
+  for (let i = 0; i < frames.length; i += step) {
+    const lines = frames[i].replace(CSI, '').replace(/\s+$/, '').split('\n');
+    rows = Math.max(rows, lines.length);
+    for (const line of lines) cols = Math.max(cols, line.length);
+  }
+  return { cols, rows };
+}
+
+function fit() {
+  if (!current) return;
+  const style = getComputedStyle(viewport);
+  const width = viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = viewport.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  // Monospace glyphs are about 0.6em wide; lines are 1.1em tall.
+  const size = Math.min(width / (current.size.cols * 0.6), height / (current.size.rows * 1.1));
+  screen.style.fontSize = `${Math.max(3, Math.min(22, size)).toFixed(2)}px`;
+}
+
+async function select(entry, { pushUrl = true, scroll = true } = {}) {
   const token = (loadToken += 1);
   clearTimeout(timer);
-  document.querySelectorAll('.animation-button').forEach((item) => item.classList.toggle('active', item === button));
+  selected = entry;
+  animations.forEach((item) => {
+    const active = item === entry;
+    item.button.classList.toggle('active', active);
+    item.button.setAttribute('aria-current', active ? 'true' : 'false');
+  });
+  if (scroll) entry.button.scrollIntoView({ block: 'nearest' });
   // Keep the address bar shareable; /<name>/ redirects back here with ?a=<name>.
   if (pushUrl && window.history && window.history.replaceState) {
     window.history.replaceState(null, '', `?a=${encodeURIComponent(entry.name)}`);
   }
   curlCommand.textContent = `curl ${CURL_HOST}/${entry.name}`;
-  status.textContent = `loading ${entry.name}…`;
+  title.textContent = entry.name;
+  title.title = entry.aliases.length ? `also served as ${entry.aliases.join(', ')}` : '';
+  status.textContent = 'loading…';
   screen.textContent = '';
 
   let data;
@@ -152,21 +201,50 @@ async function select(entry, button, pushUrl = true) {
     if (!response.ok) throw new Error(response.statusText);
     data = await response.json();
   } catch (error) {
-    if (token === loadToken) status.textContent = `could not load ${entry.name}: ${error.message}`;
+    if (token === loadToken) status.textContent = `could not load: ${error.message}`;
     return;
   }
   if (token !== loadToken) return;
 
-  current = { name: entry.name, sleep: data.sleep, frames: data.frames };
+  current = { name: entry.name, sleep: data.sleep, frames: data.frames, size: measure(data.frames) };
   cache = new Map();
   index = 0;
   speed.value = String(Math.min(Number(speed.max), Math.max(Number(speed.min), data.sleep || 70)));
   speedValue.textContent = `${speed.value}ms`;
   speed.disabled = false;
   playToggle.disabled = false;
-  playing = true;
-  playToggle.textContent = 'pause';
+  fit();
+  setPlaying(true);
   tick();
+}
+
+// Step through the filtered list, wrapping at both ends.
+function step(delta) {
+  const list = visible.length ? visible : animations;
+  if (!list.length) return;
+  const at = list.indexOf(selected);
+  const next = at === -1 ? (delta > 0 ? 0 : list.length - 1) : (at + delta + list.length) % list.length;
+  select(list[next]);
+}
+
+function pickRandom() {
+  const list = (visible.length ? visible : animations).filter((entry) => entry !== selected);
+  if (list.length) select(list[Math.floor(Math.random() * list.length)]);
+}
+
+function applyFilter() {
+  const query = filter.value.trim().toLowerCase();
+  visible = animations.filter((entry) =>
+    !query || entry.name.toLowerCase().includes(query) || entry.aliases.some((alias) => alias.toLowerCase().includes(query)));
+  animations.forEach((entry) => { entry.item.hidden = !visible.includes(entry); });
+  picker.querySelector('.empty')?.remove();
+  if (!visible.length) {
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'nothing matches';
+    picker.append(empty);
+  }
+  count.textContent = query ? `${visible.length} of ${animations.length} animations` : `${animations.length} animations`;
 }
 
 async function boot() {
@@ -176,53 +254,110 @@ async function boot() {
     if (!response.ok) throw new Error(response.statusText);
     entries = await response.json();
   } catch (error) {
-    status.textContent = 'no frame data found — run `go run ./cmd/export-frames` to generate it';
+    title.textContent = 'no frame data';
+    status.textContent = 'run `go run ./cmd/export-frames` to generate it';
     return;
   }
 
   // The FrameMap has aliases (bnr/batman-running, knot/torus-knot, ...) that
-  // share a payload file. Show the canonical name once, with its aliases.
-  const aliases = new Map();
+  // share a payload file. List the canonical name once, with its aliases.
+  const byFile = new Map();
   entries.forEach((entry) => {
-    const list = aliases.get(entry.file) || [];
-    list.push(entry.name);
-    aliases.set(entry.file, list);
+    const names = byFile.get(entry.file) || [];
+    names.push(entry.name);
+    byFile.set(entry.file, names);
   });
 
-  // ?a=<name> (set by the per-animation deep-link pages) picks the animation to
-  // open with; any alias resolves to the file its canonical entry uses.
+  animations = entries
+    .filter((entry) => entry.file === `${entry.name}.json`)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+    .map((entry) => {
+      const aliases = byFile.get(entry.file).filter((name) => name !== entry.name);
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'animation-button';
+      button.innerHTML = '<span class="name"></span><span class="frames"></span>';
+      button.querySelector('.name').textContent = entry.name;
+      button.querySelector('.frames').textContent = entry.length;
+      button.title = aliases.length ? `also served as ${aliases.join(', ')}` : `${entry.length} frames`;
+      item.append(button);
+      picker.append(item);
+      const animation = { ...entry, aliases, item, button };
+      button.addEventListener('click', () => select(animation, { scroll: false }));
+      return animation;
+    });
+  applyFilter();
+
+  // ?a=<name> (set by the per-animation deep-link pages) picks the animation
+  // to open with; an alias resolves to its canonical entry.
   const wanted = new URLSearchParams(window.location.search).get('a');
-  const requested = entries.find((entry) => entry.name === wanted);
-  const opening = requested ? entries.find((entry) => entry.file === requested.file && entry.file === `${entry.name}.json`) : null;
-
-  const canonical = entries.filter((entry) => entry.file === `${entry.name}.json`);
-  canonical.forEach((entry, position) => {
-    const others = aliases.get(entry.file).filter((name) => name !== entry.name);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'animation-button';
-    button.textContent = entry.name;
-    button.title = others.length ? `also served as ${others.join(', ')}` : `${entry.length} frames`;
-    button.addEventListener('click', () => select(entry, button));
-    picker.append(button);
-    const isDefault = opening ? entry === opening : position === 0;
-    if (isDefault) select(entry, button, false);
-  });
+  const opening = animations.find((entry) => entry.name === wanted || entry.aliases.includes(wanted));
+  select(opening || animations.find((entry) => entry.name === 'parrot') || animations[0], { pushUrl: false });
 }
 
-playToggle.addEventListener('click', () => {
-  playing = !playing;
-  playToggle.textContent = playing ? 'pause' : 'play';
-  if (playing) restart(); else clearTimeout(timer);
-});
+playToggle.addEventListener('click', () => setPlaying(!playing));
+prevButton.addEventListener('click', () => step(-1));
+nextButton.addEventListener('click', () => step(1));
+randomButton.addEventListener('click', pickRandom);
 
 speed.addEventListener('input', () => {
   speedValue.textContent = `${speed.value}ms`;
   if (playing) restart();
 });
 
-boot();
+filter.addEventListener('input', applyFilter);
+filter.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && visible.length) {
+    select(visible.includes(selected) ? selected : visible[0]);
+    filter.blur();
+  } else if (event.key === 'Escape') {
+    filter.value = '';
+    applyFilter();
+    filter.blur();
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    step(event.key === 'ArrowDown' ? 1 : -1);
+  }
+});
 
+document.addEventListener('keydown', (event) => {
+  if (event.target === filter || event.metaKey || event.ctrlKey || event.altKey) return;
+  const typing = event.target instanceof HTMLInputElement && event.target.type !== 'range';
+  if (typing) return;
+  switch (event.key) {
+    case '/':
+      event.preventDefault();
+      filter.focus();
+      filter.select();
+      break;
+    case 'ArrowRight':
+    case 'ArrowDown':
+    case 'j':
+      event.preventDefault();
+      step(1);
+      break;
+    case 'ArrowLeft':
+    case 'ArrowUp':
+    case 'k':
+      event.preventDefault();
+      step(-1);
+      break;
+    case ' ':
+      if (event.target instanceof HTMLButtonElement) return;
+      event.preventDefault();
+      if (!playToggle.disabled) setPlaying(!playing);
+      break;
+    case 'r':
+      pickRandom();
+      break;
+    default:
+  }
+});
+
+window.addEventListener('resize', fit);
+
+boot();
 let hintTimer = null;
 
 function showHint(text, copied) {
